@@ -1,0 +1,26 @@
+# RIXXY AUTH - Fly.io configuration.
+# Change "app" if this name is already taken on Fly.io.
+app = "rixxy-auth-7a"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  RIXXY_HOST = "0.0.0.0"
+  RIXXY_PORT = "3001"
+  RIXXY_DB = "/data/rixxy_auth.db"
+  RIXXY_APP_ID = "rixxy-modz"
+  RIXXY_TRUST_PROXY = "1"
+  RIXXY_SECURE_COOKIES = "1"
+
+[[mounts]]
+  source = "rixxy_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3001
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
