@@ -1,0 +1,10 @@
+# Runtime data - never commit
+*.db
+*.db-wal
+*.db-shm
+*.db.*.bak
+licenses.json
+server.log
+admin_token.txt
+__pycache__/
+*.pyc
