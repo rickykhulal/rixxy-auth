@@ -1,5 +1,7 @@
 """RIXXY AUTH - admin and reseller API. Auth comes from authz.identify()."""
 
+import os
+
 import db as D
 
 
@@ -408,10 +410,23 @@ def _owner_post(h, path, data, ip):
             D.audit("admin.revoke_all_tokens", "", "", ip)
             h.reply(200, {"ok": True, "msg": "All tokens revoked"})
             return
-        token = str(data.get("token") or "")
-        D.revoke_token(token)
+        token = str(data.get("token") or "").strip().rstrip(".")
+        if len(token) < 8:
+            h.reply(400, {"ok": False, "msg": "Token required"})
+            return
+        with D.db() as conn:
+            conn.execute("UPDATE tokens SET revoked = 1 WHERE token = ? OR (? AND substr(token, 1, ?) = ?)",
+                         (token, len(token) <= 16, len(token), token))
         D.audit("admin.revoke_token", token[:12], "", ip)
         h.reply(200, {"ok": True, "msg": "Token revoked"})
+        return
+
+    if path == "/admin/api/backup":
+        import time as _t
+        dest = D.DB_PATH + ".%s.bak" % _t.strftime("%Y%m%d-%H%M%S")
+        D.backup_to(dest)
+        D.audit("admin.backup", os.path.basename(dest), "", ip)
+        h.reply(200, {"ok": True, "path": dest})
         return
 
     if path == "/admin/api/purge":

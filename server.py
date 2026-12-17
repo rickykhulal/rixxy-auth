@@ -48,7 +48,7 @@ ADMIN_HTML = os.path.join(HERE, "admin.html")
 RESELLER_HTML = os.path.join(HERE, "reseller.html")
 
 APP_ID = os.environ.get("RIXXY_APP_ID", "rixxy-modz")
-APP_SECRET = os.environ.get("RIXXY_APP_SECRET", "c_SDJ9BgFjl6xZz4WF3FRqlxNB0ud8X8-ofROTjkJpQ")
+APP_SECRET = os.environ.get("RIXXY_APP_SECRET") or __import__("secrets").token_urlsafe(32)
 
 # Tunables (env overrides for deployment).
 MAX_BODY = int(os.environ.get("RIXXY_MAX_BODY", str(64 * 1024)))
@@ -304,8 +304,11 @@ class Handler(BaseHTTPRequestHandler):
         if int(row["expires_at"]) < D.now():
             self.reply(403, {"ok": False, "msg": "License key expired"})
             return
+        if not hwid:
+            self.reply(400, {"ok": False, "msg": "HWID is required"})
+            return
         bound = row["hwid"] or ""
-        if bound and hwid and bound != hwid:
+        if bound and bound != hwid:
             self.reply(403, {"ok": False, "msg": "License key is bound to another PC"})
             return
         if not bound and hwid:
@@ -337,8 +340,11 @@ class Handler(BaseHTTPRequestHandler):
         if int(row["expires_at"]) < D.now():
             self.reply(403, {"ok": False, "msg": "Account expired"})
             return
+        if not hwid:
+            self.reply(400, {"ok": False, "msg": "HWID is required"})
+            return
         bound = row["hwid"] or ""
-        if bound and hwid and bound != hwid:
+        if bound and bound != hwid:
             self.reply(403, {"ok": False, "msg": "Account is bound to another PC"})
             return
         if not bound and hwid:

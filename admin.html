@@ -55,7 +55,8 @@
   <h1>RIXXY <span>AUTH</span></h1>
   <span class="pill" id="dbinfo">database</span>
   <span class="sp"></span>
-  <button id="logout" class="hidden">Lock panel</button>
+  <button id="purgeBtn">Purge expired</button>
+  <button id="backupBtn">Backup DB</button>
 </header>
 
 <main id="appView" class="hidden">
@@ -111,8 +112,40 @@
     </div>
     <div class="scroll">
       <table>
-        <thead><tr><th>Token</th><th>Key / User</th><th>HWID</th><th>Days left</th><th>IP</th></tr></thead>
+        <thead><tr><th>Token</th><th>Key / User</th><th>HWID</th><th>Days left</th><th>IP</th><th></th></tr></thead>
         <tbody id="tokBody"><tr><td colspan="5" class="muted">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Resellers</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="rName" placeholder="username" style="flex:1;min-width:120px">
+      <input id="rPass" type="password" placeholder="password (6+)" style="flex:1;min-width:120px">
+      <input id="rDays" type="number" min="1" value="30" style="width:90px" title="max days per key">
+      <input id="rKeys" type="number" min="1" value="20" style="width:90px" title="max keys">
+      <button class="primary" id="rCreate">Add reseller</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Reseller</th><th>State</th><th>Max days</th><th>Max keys</th><th>Keys</th><th>Last login</th><th>Actions</th></tr></thead>
+        <tbody id="resBody"><tr><td colspan="7" class="muted">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Owner devices</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="dLabel" placeholder="device label" style="flex:1;min-width:160px">
+      <button class="primary" id="dEnroll">Create enroll link</button>
+    </div>
+    <p class="out" id="dOut"></p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Device</th><th>State</th><th>Last seen</th><th>IP</th><th>Actions</th></tr></thead>
+        <tbody id="devBody"><tr><td colspan="5" class="muted">Loading...</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -162,7 +195,6 @@ async function api(path, body) {
 }
 function unlock() {
   $("appView").classList.remove("hidden");
-  $("logout").classList.remove("hidden");
   refreshAll();
 }
 
@@ -223,13 +255,14 @@ async function loadUsers() {
 async function loadTokens() {
   const d = await api("/admin/api/tokens");
   if (!d.items.length) {
-    $("tokBody").innerHTML = '<tr><td colspan="5" class="muted">No active tokens</td></tr>';
+    $("tokBody").innerHTML = '<tr><td colspan="6" class="muted">No active tokens</td></tr>';
     return;
   }
   $("tokBody").innerHTML = d.items.map((t) => `<tr>
     <td><code>${esc(t.token)}</code></td><td>${esc(t.who)}</td>
     <td class="muted">${esc(t.hwid || "-")}</td><td>${t.days_left}</td>
-    <td class="muted">${esc(t.ip || "-")}</td></tr>`).join("");
+    <td class="muted">${esc(t.ip || "-")}</td>
+    <td>${t.revoked ? '<span class="st revoked">revoked</span>' : `<button class="danger" data-t="${esc(t.token)}">Revoke</button>`}</td></tr>`).join("");
 }
 
 async function loadLog() {
@@ -241,12 +274,41 @@ async function loadLog() {
     : '<tr><td colspan="5" class="muted">Empty</td></tr>';
 }
 
+async function loadResellers() {
+  const d = await api("/admin/api/resellers");
+  $("resBody").innerHTML = d.items.length ? d.items.map((r) => `<tr>
+    <td><code>${esc(r.username)}</code></td>
+    <td><span class="st ${r.revoked ? "revoked" : "active"}">${r.revoked ? "disabled" : "active"}</span></td>
+    <td>${r.max_days}</td><td>${r.max_keys}</td><td>${r.keys}</td>
+    <td class="muted">${dt(r.last_login_at)}</td>
+    <td class="row" style="gap:4px">
+      <button data-r="${r.id}" data-a="${r.revoked ? "unrevoke" : "revoke"}">${r.revoked ? "Enable" : "Disable"}</button>
+      <button data-r="${r.id}" data-a="password">Set password</button>
+      <button data-r="${r.id}" data-a="limits" data-md="${r.max_days}" data-mk="${r.max_keys}">Limits</button>
+      <button class="danger" data-r="${r.id}" data-a="delete" data-n="${esc(r.username)}">Delete</button>
+    </td></tr>`).join("")
+    : '<tr><td colspan="7" class="muted">No resellers yet</td></tr>';
+}
+
+async function loadDevices() {
+  const d = await api("/admin/api/devices");
+  $("devBody").innerHTML = d.items.length ? d.items.map((x) => `<tr>
+    <td>${esc(x.label)} ${x.current ? '<span class="pill">this device</span>' : ""}</td>
+    <td><span class="st ${x.revoked ? "revoked" : "active"}">${x.revoked ? "revoked" : "active"}</span></td>
+    <td class="muted">${dt(x.last_seen_at)}</td><td class="muted">${esc(x.last_ip || "-")}</td>
+    <td class="row" style="gap:4px">
+      ${x.revoked ? "" : `<button data-d="${x.id}" data-a="revoke">Revoke</button>`}
+      <button class="danger" data-d="${x.id}" data-a="delete">Delete</button>
+    </td></tr>`).join("")
+    : '<tr><td colspan="5" class="muted">No devices</td></tr>';
+}
+
 async function refreshAll() {
   try {
     await loadOverview();
-    await Promise.all([loadLicenses(), loadUsers(), loadTokens(), loadLog()]);
+    await Promise.all([loadLicenses(), loadUsers(), loadTokens(), loadLog(), loadResellers(), loadDevices()]);
   } catch (e) {
-    if (e.message !== "unauthorized") toast(e.message, true);
+    toast(e.message, true);
   }
 }
 
@@ -315,6 +377,73 @@ $("userBody").addEventListener("click", async (ev) => {
     refreshAll();
   } catch (e) { toast(e.message, true); }
 });
+
+$("tokBody").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-t]");
+  if (!b) return;
+  try { await api("/admin/api/tokens/revoke", { token: b.dataset.t }); toast("Token revoked"); refreshAll(); }
+  catch (e) { toast(e.message, true); }
+});
+
+$("rCreate").onclick = async () => {
+  try {
+    await api("/admin/api/resellers", {
+      username: $("rName").value.trim(), password: $("rPass").value,
+      max_days: Number($("rDays").value) || 30, max_keys: Number($("rKeys").value) || 20,
+    });
+    $("rName").value = ""; $("rPass").value = "";
+    toast("Reseller created");
+    refreshAll();
+  } catch (e) { toast(e.message, true); }
+};
+
+$("resBody").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const id = Number(b.dataset.r), action = b.dataset.a;
+  const body = { id, action };
+  if (action === "delete" && !confirm("Delete reseller " + b.dataset.n + "? Their keys stay.")) return;
+  if (action === "password") {
+    const p = prompt("New password (6+ chars)");
+    if (!p) return;
+    body.password = p;
+  }
+  if (action === "limits") {
+    const md = prompt("Max days per key", b.dataset.md);
+    if (md === null) return;
+    const mk = prompt("Max keys", b.dataset.mk);
+    if (mk === null) return;
+    body.max_days = Number(md) || 30; body.max_keys = Number(mk) || 20;
+  }
+  try { await api("/admin/api/resellers/action", body); toast("Done: " + action); refreshAll(); }
+  catch (e) { toast(e.message, true); }
+});
+
+$("dEnroll").onclick = async () => {
+  try {
+    const d = await api("/admin/api/devices/enroll", { label: $("dLabel").value.trim() || "owner device" });
+    $("dOut").textContent = "Open once within " + d.expires_min + " min on the new device: " + d.url;
+    refreshAll();
+  } catch (e) { toast(e.message, true); }
+};
+
+$("devBody").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const action = b.dataset.a;
+  if (action === "delete" && !confirm("Delete this device?")) return;
+  try { await api("/admin/api/devices/action", { id: Number(b.dataset.d), action }); toast("Done: " + action); refreshAll(); }
+  catch (e) { toast(e.message, true); }
+});
+
+$("purgeBtn").onclick = async () => {
+  try { const d = await api("/admin/api/purge", {}); toast(d.msg); refreshAll(); }
+  catch (e) { toast(e.message, true); }
+};
+$("backupBtn").onclick = async () => {
+  try { const d = await api("/admin/api/backup", {}); toast("Backup: " + d.path); refreshAll(); }
+  catch (e) { toast(e.message, true); }
+};
 
 unlock();
 </script>
