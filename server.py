@@ -527,9 +527,17 @@ def cli(args):
         if action == "add":
             label = rest[1] if len(rest) > 1 else "owner device"
             code = D.create_enroll_code(label=label, role="owner")
-            host = "127.0.0.1:%d" % args.port
+            public = os.environ.get("RIXXY_PUBLIC_URL", "").strip().rstrip("/")
+            if not public:
+                domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip().rstrip("/")
+                if domain:
+                    public = "https://" + domain
+            if public:
+                link = "%s/enroll/%s" % (public, code)
+            else:
+                link = "http://127.0.0.1:%d/enroll/%s" % (args.port, code)
             print("One-time enroll link (15 minutes, single use):")
-            print("  http://%s/enroll/%s" % (host, code))
+            print("  %s" % link)
             print("Open it on your device. That device becomes an owner device.")
             return 0
         if action == "list":
