@@ -91,6 +91,7 @@
   <section>
     <h2>My account</h2>
     <div class="row">
+      <input id="oldPass" type="password" placeholder="current password">
       <input id="newPass" type="password" placeholder="new password (6+ chars)">
       <input id="newPass2" type="password" placeholder="confirm">
       <button class="primary" id="passBtn">Change password</button>
@@ -132,11 +133,13 @@ async function api(path, body) {
 }
 function showLogin() {
   $("appView").classList.add("hidden");
+  $("logout").classList.add("hidden");
   $("loginView").classList.remove("hidden");
 }
 function unlock() {
   $("appView").classList.remove("hidden");
   $("loginView").classList.add("hidden");
+  $("logout").classList.remove("hidden");
   refresh();
 }
 async function refresh() {
@@ -161,7 +164,7 @@ async function refresh() {
       <td class="muted">${dt(k.expires_at)}</td>
       <td class="row" style="gap:4px">
         <button data-k="${esc(k.key)}" data-a="extend" data-d="30">+30d</button>
-        <button data-k="${esc(k.key)}" data-a="revoke">Revoke</button>
+        <button data-k="${esc(k.key)}" data-a="${k.state === "revoked" ? "unrevoke" : "revoke"}">${k.state === "revoked" ? "Enable" : "Revoke"}</button>
         <button data-k="${esc(k.key)}" data-a="delete">Delete</button>
       </td></tr>`).join("");
   } catch (e) { if (e.message !== "Login required") toast(e.message, true); }
@@ -177,7 +180,8 @@ $("loginBtn").onclick = async () => {
 };
 $("uPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
 $("logout").onclick = async () => {
-  await api("/reseller/api/logout", {});
+  try { await api("/reseller/api/logout", {}); } catch (e) {}
+  $("uPass").value = "";
   showLogin();
 };
 $("reloadBtn").onclick = refresh;
@@ -197,8 +201,8 @@ $("passBtn").onclick = async () => {
   const p1 = $("newPass").value, p2 = $("newPass2").value;
   if (p1.length < 6 || p1 !== p2) { toast("Passwords must match and be 6+ chars", true); return; }
   try {
-    await api("/admin/api/reseller/password", { old: $("uPass").value, new: p1 });
-    toast("Password changed");
+    await api("/admin/api/reseller/password", { old: $("oldPass").value, new: p1 });
+    toast("Password changed"); $("oldPass").value = ""; $("newPass").value = ""; $("newPass2").value = "";
   } catch (e) { toast(e.message, true); }
 };
 $("licBody").addEventListener("click", async (ev) => {
@@ -212,7 +216,7 @@ $("licBody").addEventListener("click", async (ev) => {
     refresh();
   } catch (e) { toast(e.message, true); }
 });
-refresh();
+api("/admin/api/overview").then(unlock).catch(() => {});
 </script>
 </body>
 </html>
