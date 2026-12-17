@@ -186,7 +186,25 @@ Resellers only see and change their own keys.
 | `audit` | every login, revoke and admin action (90 days) |
 | `meta` | schema version, admin token |
 
-## Deployment
+## Deployment on Railway (free, no credit card)
+
+1. Go to `https://railway.com/new` and deploy from GitHub repo `rixxykhulal/rixxy-auth`.
+2. Add a volume named `data` and mount it at `/data`.
+3. Set these variables:
+
+```
+RIXXY_APP_SECRET=<new long random secret>
+RIXXY_ADMIN_TOKEN=<new long random token>
+RIXXY_DB=/data/rixxy_auth.db
+RIXXY_APP_ID=rixxy-modz
+RIXXY_TRUST_PROXY=1
+RIXXY_SECURE_COOKIES=1
+```
+
+4. The server uses Railway's `PORT` automatically. HTTPS is provided by Railway.
+5. Set the Railway URL and the same `RIXXY_APP_SECRET` in `../panel/rixxy_auth.ini`.
+
+## Manual deployment
 
 1. Copy the `auth` folder to the server.
 2. Set `RIXXY_APP_ID`, `RIXXY_APP_SECRET`, `RIXXY_ADMIN_TOKEN`.

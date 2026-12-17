@@ -604,8 +604,10 @@ def main():
     ap = argparse.ArgumentParser(description="RIXXY AUTH license server")
     ap.add_argument("cmd", nargs="?", default="serve")
     ap.add_argument("rest", nargs="*")
-    ap.add_argument("--host", default=os.environ.get("RIXXY_HOST", "127.0.0.1"))
-    ap.add_argument("--port", type=int, default=int(os.environ.get("RIXXY_PORT", "3001")))
+    default_host = os.environ.get("RIXXY_HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
+    default_port = os.environ.get("RIXXY_PORT") or os.environ.get("PORT") or "3001"
+    ap.add_argument("--host", default=default_host)
+    ap.add_argument("--port", type=int, default=int(default_port))
     ap.add_argument("--tls-cert", default=os.environ.get("RIXXY_TLS_CERT", ""))
     ap.add_argument("--tls-key", default=os.environ.get("RIXXY_TLS_KEY", ""))
     ap.add_argument("--note", default="")
